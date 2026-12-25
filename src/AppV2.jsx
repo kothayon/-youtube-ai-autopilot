@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useState} from "react";
+import React,{useEffect,useState} from "react";
 import {supabase} from "./lib/supabase";
 import "./style-v2.css";
 
@@ -45,7 +45,7 @@ export default function App(){
  if(!authReady)return <div className="loading-screen">Loading your workspace…</div>;
  if(!session)return <div className="login-wrap"><form className="login-card" onSubmit={loginEmail}><div className="brand-mark">▶</div><span className="eyebrow">YOUTUBE CREATOR WORKSPACE</span><h1>YT Autopilot</h1><p>Research, prepare, review and manage your YouTube workflow.</p><button type="button" className="google-btn" onClick={loginGoogle} disabled={!!busy}>Continue with Google</button><div className="or">OR USE EMAIL</div><input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email address"/><button className="primary" disabled={!!busy}>{busy?"Please wait…":"Send secure login link"}</button>{authMsg&&<p className="feedback">{authMsg}</p>}<small>Private workspace. No password is stored here.</small></form></div>;
  const title=PAGE_COPY[page]||PAGE_COPY.Overview;
- return <div className="layout"><aside className="sidebar"><div className="brand"><span className="brand-mark">▶</span><div><b>YT AUTOPILOT</b><small>CREATOR WORKSPACE</small></div></div><div className="nav-label">WORKSPACE</div>{NAV.map(([n,ic])=><button key={n} className={"nav-link "+(page===n?"active":"")} onClick={()=>go(n)}><span>{ic}</span>{n}</button>)}<div className="side-bottom"><span>● Private by default</span><small>{session.user.email}</small><button onClick={()=>supabase.auth.signOut()}>Sign out</button></div></aside>
+ return <div className="layout"><aside className="sidebar"><div className="brand"><span className="brand-mark">▶</span><div><b>YT AUTOPILOT</b><small>CREATOR WORKSPACE · V2</small></div></div><div className="nav-label">WORKSPACE</div>{NAV.map(([n,ic])=><button key={n} className={"nav-link "+(page===n?"active":"")} title={n} aria-current={page===n?"page":undefined} onClick={()=>go(n)}><span>{ic}</span>{n}</button>)}<div className="side-bottom"><span>● Private by default</span><small>{session.user.email}</small><button onClick={()=>supabase.auth.signOut()}>Sign out</button></div></aside>
  <main className="main"><header className="topbar"><div><small>WORKSPACE / {page.toUpperCase()}</small><b>{session.user.email}</b></div><button className="refresh" onClick={refresh}>↻ Refresh</button></header><section className="content"><div className="page-heading"><div><span className="eyebrow">MULTI-AGENT CONTROL CENTER</span><h1>{title[0]}</h1><p>{title[1]}</p></div><span className="format-pill">SHORTS + LONG-FORM</span></div>
  <div className="safety"><b>✓ Safe publishing enabled</b><span>New uploads stay private until reviewed. Only use content you own or are authorized to publish.</span></div>
  {error&&<div className="alert">{error}</div>}{notice&&<div className="feedback">{notice}</div>}
