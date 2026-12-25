@@ -134,6 +134,36 @@ function WorkspacePage({active,channels,session}) {
     setCreating(false);
   }
 
+  async function queueScript(researchJob) {
+    if(!session?.user?.id || busy) return;
+    const exists=rows.some(item=>item.job_type==="ai_script" && item.input?.research_job_id===researchJob.id);
+    if(exists) { setMessage("A script task already exists for this research item."); return; }
+    setBusy(researchJob.id); setMessage("");
+    const topic=researchJob.input?.topic || "Untitled video";
+    const brief=researchJob.input?.brief || "";
+    const kind=researchJob.media_kind || "short";
+    const {data,error}=await supabase.from("video_jobs").insert({
+      user_id:session.user.id,
+      job_type:"ai_script",
+      media_kind:kind,
+      status:"queued",
+      input:{
+        research_job_id:researchJob.id,
+        topic,
+        brief,
+        format:kind,
+        language:"Bengali unless specified otherwise",
+        deliverables:kind==="short"
+          ? ["3-second opening hook","voiceover script for a short video","scene-by-scene visual directions","on-screen captions","closing call to action"]
+          : ["title options","opening hook","structured long-form narration","chapter/scene outline","visual directions","closing call to action"],
+        writing_rules:["Write original content.","Do not reproduce copyrighted scripts or imitate a living creator.","Keep claims factual and flag anything requiring verification.","Match pacing to the selected format."]
+      }
+    }).select("id,job_type,media_kind,status,error_message,created_at,input,output").single();
+    if(error) setMessage("Could not queue script: "+error.message);
+    else { setRows(current=>[data,...current]); setMessage("Script task added. Actual AI writing will run after an AI provider is configured."); }
+    setBusy("");
+  }
+
   async function connect(role) {
     if(!supabase) return;
     setBusy(role); setMessage("");
@@ -155,7 +185,7 @@ function WorkspacePage({active,channels,session}) {
       if(active==="Video Library") {
         result=await supabase.from("media_assets").select("id,title,source_type,media_kind,status,created_at,source_url").eq("user_id",session.user.id).order("created_at",{ascending:false}).limit(100);
       } else if(active==="Production Queue") {
-        result=await supabase.from("video_jobs").select("id,job_type,media_kind,status,error_message,created_at").eq("user_id",session.user.id).order("created_at",{ascending:false}).limit(100);
+        result=await supabase.from("video_jobs").select("id,job_type,media_kind,status,error_message,created_at,input,output").eq("user_id",session.user.id).order("created_at",{ascending:false}).limit(100);
       } else if(active==="Publishing") {
         result=await supabase.from("publish_jobs").select("id,title,status,privacy_status,scheduled_at,published_at,error_message,created_at").eq("user_id",session.user.id).order("created_at",{ascending:false}).limit(100);
       } else if(active==="Analytics") {
@@ -221,6 +251,6 @@ function WorkspacePage({active,channels,session}) {
     </form>}
     {message&&<div className={message.startsWith("Could not")?"error-banner":"auth-message"}>{message}</div>}
 
-    {loadingRows?<div className="panel page-empty"><p>Loading your records…</p></div>:rows.length===0?<div className="panel page-empty"><h2>No records yet</h2><p>{active==="Video Library"?"Authorized media assets and generated videos will appear here.":active==="Production Queue"?"New research, script and video jobs will appear here.":active==="Publishing"?"Approved and scheduled uploads will appear here.":"Analytics will appear here after performance sync."}</p><span className="idle"><i/> WAITING FOR DATA</span></div>:<div className="panel records-panel">{rows.map(row=><div className="record-row" key={row.id}><div className="record-main"><b>{row.title||row.job_type||"Performance snapshot"}</b><small>{row.source_type||row.privacy_status||row.media_kind||"Record"} · {row.status||"Captured"}</small></div><div className="record-details">{fields.filter(([key])=>row[key]!==null&&row[key]!==undefined&&row[key]!=="").map(([key,label])=><span key={key}><small>{label}</small><b>{formatValue(row[key])}</b></span>)}</div>{row.source_url&&<a href={row.source_url} target="_blank" rel="noreferrer">Open source</a>}</div>)}</div>}
+    {loadingRows?<div className="panel page-empty"><p>Loading your records…</p></div>:rows.length===0?<div className="panel page-empty"><h2>No records yet</h2><p>{active==="Video Library"?"Authorized media assets and generated videos will appear here.":active==="Production Queue"?"New research, script and video jobs will appear here.":active==="Publishing"?"Approved and scheduled uploads will appear here.":"Analytics will appear here after performance sync."}</p><span className="idle"><i/> WAITING FOR DATA</span></div>:<div className="panel records-panel">{rows.map(row=><div className="record-row" key={row.id}><div className="record-main"><b>{row.input?.topic||row.title||row.job_type||"Performance snapshot"}</b><small>{row.job_type||row.source_type||row.privacy_status||row.media_kind||"Record"} · {row.status||"Captured"}</small>{row.job_type==="ai_research"&&<button type="button" className="secondary-action" disabled={!!busy||rows.some(item=>item.job_type==="ai_script"&&item.input?.research_job_id===row.id)} onClick={()=>queueScript(row)}>{rows.some(item=>item.job_type==="ai_script"&&item.input?.research_job_id===row.id)?"Script task created":busy===row.id?"Adding…":"Create script task"}</button>}</div><div className="record-details">{fields.filter(([key])=>row[key]!==null&&row[key]!==undefined&&row[key]!=="").map(([key,label])=><span key={key}><small>{label}</small><b>{formatValue(row[key])}</b></span>)}</div>{row.source_url&&<a href={row.source_url} target="_blank" rel="noreferrer">Open source</a>}</div>)}</div>}
   </div>;
 }
