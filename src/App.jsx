@@ -99,33 +99,84 @@ function Stat({icon:Icon,label,value,note}){return <div className="stat-card"><d
 function WorkspacePage({active,channels,session}) {
   const [message,setMessage]=useState("");
   const [busy,setBusy]=useState("");
+  const [rows,setRows]=useState([]);
+  const [loadingRows,setLoadingRows]=useState(false);
+  const [loadError,setLoadError]=useState("");
+
   async function connect(role) {
     if(!supabase) return;
     setBusy(role); setMessage("");
     const {data,error}=await supabase.functions.invoke("youtube-oauth",{body:{role}});
     if(error || !data?.authorization_url) {
-      setMessage(data?.error || error?.message || "YouTube connection could not start. Server OAuth secrets may be missing.");
+      setMessage(data?.error || error?.message || "YouTube connection could not start. Check the server OAuth configuration.");
       setBusy("");
       return;
     }
     window.location.assign(data.authorization_url);
   }
+
+  useEffect(()=>{
+    if(active==="Channels" || !session?.user?.id || !supabase) return;
+    let cancelled=false;
+    const load=async()=>{
+      setLoadingRows(true); setLoadError(""); setRows([]);
+      let result;
+      if(active==="Video Library") {
+        result=await supabase.from("media_assets").select("id,title,source_type,media_kind,status,created_at,source_url").eq("user_id",session.user.id).order("created_at",{ascending:false}).limit(100);
+      } else if(active==="Production Queue") {
+        result=await supabase.from("video_jobs").select("id,job_type,media_kind,status,error_message,created_at").eq("user_id",session.user.id).order("created_at",{ascending:false}).limit(100);
+      } else if(active==="Publishing") {
+        result=await supabase.from("publish_jobs").select("id,title,status,privacy_status,scheduled_at,published_at,error_message,created_at").eq("user_id",session.user.id).order("created_at",{ascending:false}).limit(100);
+      } else if(active==="Analytics") {
+        result=await supabase.from("analytics_snapshots").select("id,views,likes,comments,watch_time_minutes,captured_at").eq("user_id",session.user.id).order("captured_at",{ascending:false}).limit(100);
+      }
+      if(cancelled) return;
+      if(result?.error) setLoadError(result.error.message);
+      else setRows(result?.data||[]);
+      setLoadingRows(false);
+    };
+    load();
+    return ()=>{cancelled=true;};
+  },[active,session?.user?.id]);
+
   const descriptions = {
-    "Video Library":"Authorized source videos and generated media will appear here.",
-    "Production Queue":"Scripts, editing tasks and videos waiting for review will appear here.",
-    "Publishing":"Approved videos and scheduled uploads will appear here. New uploads stay private by default.",
-    "Analytics":"Views and performance snapshots will appear here after publishing and analytics sync.",
+    "Video Library":"Your saved source videos and generated media assets.",
+    "Production Queue":"Scripts, editing tasks and AI jobs currently in the workflow.",
+    "Publishing":"Approved videos, privacy status and scheduled uploads.",
+    "Analytics":"Performance snapshots collected from published videos.",
     "Agent Settings":"Agent execution is not enabled yet. Connect channels first, then configure AI providers and spending limits."
   };
+
   if(active==="Channels") return <div className="workspace-page">
     <div className="section-heading"><div><h2>YouTube channel connections</h2><p>Connect each channel using the Google account that manages it.</p></div></div>
     <div className="channel-connect-grid">
-      <div className="panel"><div className="panel-title"><h2>Source channel</h2><span>IMPORT</span></div><p className="empty-state">Ashik Voice · @ashikvoice-h5u</p><button className="primary connect-button" disabled={!!busy} onClick={()=>connect("source")}>{busy==="source"?"Connecting…":"Connect source channel"}</button></div>
-      <div className="panel"><div className="panel-title"><h2>Destination channel</h2><span>PUBLISH</span></div><p className="empty-state">BA Storytime · @ba_storytime</p><button className="primary connect-button" disabled={!!busy} onClick={()=>connect("destination")}>{busy==="destination"?"Connecting…":"Connect destination channel"}</button></div>
+      <div className="panel"><div className="panel-title"><h2>Source channel</h2><span>IMPORT</span></div><p className="empty-state">Ashik Voice · @ashikvoice-h5u</p><button className="primary connect-button" disabled={!!busy} onClick={()=>connect("source")}>{busy==="source"?"Connecting…":channels.some(c=>c.channel_role==="source"||c.channel_role==="both")?"Reconnect source channel":"Connect source channel"}</button></div>
+      <div className="panel"><div className="panel-title"><h2>Destination channel</h2><span>PUBLISH</span></div><p className="empty-state">BA Storytime · @ba_storytime</p><button className="primary connect-button" disabled={!!busy} onClick={()=>connect("destination")}>{busy==="destination"?"Connecting…":channels.some(c=>c.channel_role==="destination"||c.channel_role==="both")?"Reconnect destination channel":"Connect destination channel"}</button></div>
     </div>
     {channels.length>0&&<div className="panel connected-panel"><h2>Connected accounts</h2>{channels.map(c=><p key={c.id}>{c.channel_title} · {c.channel_role}</p>)}</div>}
     {message&&<div className="error-banner">{message}</div>}
     <div className="notice"><ShieldCheck size={19}/><div><b>Authorization is separate for each channel</b><span>Sign in with the Google account that owns or manages each channel. Reusing source videos still requires permission from the rights holder.</span></div></div>
   </div>;
-  return <div className="workspace-page"><div className="panel page-empty"><h2>{active}</h2><p>{descriptions[active] || "This workspace section is being prepared."}</p><span className="idle"><i/> WAITING FOR SETUP</span></div></div>;
+
+  if(active==="Agent Settings") return <div className="workspace-page"><div className="panel page-empty"><h2>Agent Settings</h2><p>{descriptions[active]}</p><span className="idle"><i/> WAITING FOR SETUP</span></div></div>;
+
+  const fields = {
+    "Video Library":[["title","Title"],["source_type","Source"],["media_kind","Format"],["status","Status"],["created_at","Added"]],
+    "Production Queue":[["job_type","Task"],["media_kind","Format"],["status","Status"],["error_message","Error"],["created_at","Created"]],
+    "Publishing":[["title","Video"],["status","Status"],["privacy_status","Privacy"],["scheduled_at","Scheduled"],["published_at","Published"],["error_message","Error"]],
+    "Analytics":[["views","Views"],["likes","Likes"],["comments","Comments"],["watch_time_minutes","Watch time (min)"],["captured_at","Captured"]]
+  }[active] || [];
+
+  const formatValue=(value)=>{
+    if(value===null || value===undefined || value==="") return "—";
+    if(typeof value==="string" && /_at$/.test(value)) return value;
+    if(typeof value==="string" && /^\\d{4}-\\d{2}-\\d{2}T/.test(value)) return new Date(value).toLocaleString();
+    return String(value);
+  };
+
+  return <div className="workspace-page">
+    <div className="section-heading"><div><h2>{active}</h2><p>{descriptions[active]||"Workspace records"}</p></div><span className="agent-count">{rows.length} RECORDS</span></div>
+    {loadError&&<div className="error-banner">Could not load {active.toLowerCase()}: {loadError}</div>}
+    {loadingRows?<div className="panel page-empty"><p>Loading your records…</p></div>:rows.length===0?<div className="panel page-empty"><h2>No records yet</h2><p>{active==="Video Library"?"Authorized media assets and generated videos will appear here.":active==="Production Queue"?"New research, script and video jobs will appear here.":active==="Publishing"?"Approved and scheduled uploads will appear here.":"Analytics will appear here after performance sync."}</p><span className="idle"><i/> WAITING FOR DATA</span></div>:<div className="panel records-panel">{rows.map(row=><div className="record-row" key={row.id}><div className="record-main"><b>{row.title||row.job_type||"Performance snapshot"}</b><small>{row.source_type||row.privacy_status||row.media_kind||"Record"} · {row.status||"Captured"}</small></div><div className="record-details">{fields.filter(([key])=>row[key]!==null&&row[key]!==undefined&&row[key]!=="").map(([key,label])=><span key={key}><small>{label}</small><b>{formatValue(row[key])}</b></span>)}</div>{row.source_url&&<a href={row.source_url} target="_blank" rel="noreferrer">Open source</a>}</div>)}</div>}
+  </div>;
 }
