@@ -29,6 +29,7 @@ export default function App() {
   const loadDashboard = useCallback(async (userId) => {
     if (!supabase || !userId) return;
     setRefreshing(true); setDataError("");
+    try {
     const [assets,jobs,published,analytics,channelRows] = await Promise.all([
       supabase.from("media_assets").select("id",{count:"exact",head:true}).eq("user_id",userId),
       supabase.from("publish_jobs").select("id",{count:"exact",head:true}).eq("user_id",userId).in("status",["scheduled","queued"]),
@@ -43,7 +44,11 @@ export default function App() {
       setStats({assets:assets.count??0,scheduled:jobs.count??0,published:published.count??0,views:totalViews.toLocaleString()});
       setChannels(channelRows.data||[]);
     }
-    setRefreshing(false);
+    } catch(error) {
+      setDataError(error instanceof Error?error.message:String(error));
+    } finally {
+      setRefreshing(false);
+    }
   },[]);
 
   useEffect(()=>{
@@ -64,16 +69,27 @@ export default function App() {
   async function signInWithGoogle(){
     if(!supabase) return;
     setLoading(true); setAuthMessage("");
-    const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:AUTH_REDIRECT_URL}});
-    if(error){setAuthMessage(error.message);setLoading(false);}
+    try {
+      const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:AUTH_REDIRECT_URL}});
+      if(error) throw error;
+    } catch(error) {
+      setAuthMessage("Google sign-in failed: "+(error instanceof Error?error.message:String(error)));
+      setLoading(false);
+    }
   }
 
   async function sendLoginLink(e){
     e.preventDefault(); if(!supabase||!email.trim())return;
     setLoading(true);setAuthMessage("");
-    const {error}=await supabase.auth.signInWithOtp({email:email.trim(),options:{emailRedirectTo:AUTH_REDIRECT_URL}});
-    setAuthMessage(error?error.message:"Login link sent. Open your email on this device and tap the link to sign in.");
-    setLoading(false);
+    try {
+      const {error}=await supabase.auth.signInWithOtp({email:email.trim(),options:{emailRedirectTo:AUTH_REDIRECT_URL}});
+      if(error) throw error;
+      setAuthMessage("Login link sent. Open your email on this device and tap the link to sign in.");
+    } catch(error) {
+      setAuthMessage("Email login failed: "+(error instanceof Error?error.message:String(error)));
+    } finally {
+      setLoading(false);
+    }
   }
   async function signOut(){await supabase?.auth.signOut();setStats({assets:"—",scheduled:"—",published:"—",views:"—"});}
 
