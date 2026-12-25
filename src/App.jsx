@@ -16,7 +16,7 @@ const agents = [
 const nav = [["Overview",LayoutDashboard],["Channels",Youtube],["Video Library",Film],["Production Queue",ListVideo],["Publishing",Clock3],["Analytics",Activity],["Agent Settings",Settings]];
 
 export default function App() {
-  const [active,setActive] = useState(()=>new URLSearchParams(window.location.search).get("page") || "Overview");
+  const active = new URLSearchParams(window.location.search).get("page") || "Overview";
   const [session,setSession] = useState(null);
   const [email,setEmail] = useState("");
   const [authMessage,setAuthMessage] = useState("");
