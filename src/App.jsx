@@ -188,6 +188,31 @@ function WorkspacePage({active,channels,session}) {
     setBusy("");
   }
 
+  async function queueVideo(seoJob) {
+    if(!session?.user?.id || busy) return;
+    const exists=rows.some(item=>item.job_type==="ai_video" && item.input?.seo_job_id===seoJob.id);
+    if(exists) { setMessage("A video production task already exists for this SEO task."); return; }
+    setBusy(seoJob.id); setMessage("");
+    const {data,error}=await supabase.from("video_jobs").insert({
+      user_id:session.user.id,
+      job_type:"ai_video",
+      media_kind:seoJob.media_kind || "short",
+      status:"queued",
+      input:{
+        seo_job_id:seoJob.id,
+        script_job_id:seoJob.input?.script_job_id || null,
+        topic:seoJob.input?.topic || "Untitled video",
+        format:seoJob.media_kind || "short",
+        production_requirements:["original visuals only","voiceover and captions","scene timing matched to format","vertical 9:16 for Shorts; landscape 16:9 for long-form","save as private draft for review"],
+        rights_rule:"Use only original, licensed, or explicitly authorized assets.",
+        provider_status:"not_configured"
+      }
+    }).select("id,job_type,media_kind,status,error_message,created_at,input,output").single();
+    if(error) setMessage("Could not queue video production: "+error.message);
+    else { setRows(current=>[data,...current]); setMessage("Video production task added. Rendering is not active until a video provider is configured."); }
+    setBusy("");
+  }
+
   async function connect(role) {
     if(!supabase) return;
     setBusy(role); setMessage("");
@@ -275,6 +300,6 @@ function WorkspacePage({active,channels,session}) {
     </form>}
     {message&&<div className={message.startsWith("Could not")?"error-banner":"auth-message"}>{message}</div>}
 
-    {loadingRows?<div className="panel page-empty"><p>Loading your records…</p></div>:rows.length===0?<div className="panel page-empty"><h2>No records yet</h2><p>{active==="Video Library"?"Authorized media assets and generated videos will appear here.":active==="Production Queue"?"New research, script and video jobs will appear here.":active==="Publishing"?"Approved and scheduled uploads will appear here.":"Analytics will appear here after performance sync."}</p><span className="idle"><i/> WAITING FOR DATA</span></div>:<div className="panel records-panel">{rows.map(row=><div className="record-row" key={row.id}><div className="record-main"><b>{row.input?.topic||row.title||row.job_type||"Performance snapshot"}</b><small>{row.job_type||row.source_type||row.privacy_status||row.media_kind||"Record"} · {row.status||"Captured"}</small>{row.job_type==="ai_research"&&<button type="button" className="secondary-action" disabled={!!busy||rows.some(item=>item.job_type==="ai_script"&&item.input?.research_job_id===row.id)} onClick={()=>queueScript(row)}>{rows.some(item=>item.job_type==="ai_script"&&item.input?.research_job_id===row.id)?"Script task created":busy===row.id?"Adding…":"Create script task"}</button>}{row.job_type==="ai_script"&&<button type="button" className="secondary-action" disabled={!!busy||rows.some(item=>item.job_type==="seo"&&item.input?.script_job_id===row.id)} onClick={()=>queueSeo(row)}>{rows.some(item=>item.job_type==="seo"&&item.input?.script_job_id===row.id)?"SEO task created":busy===row.id?"Adding…":"Create SEO task"}</button>}</div><div className="record-details">{fields.filter(([key])=>row[key]!==null&&row[key]!==undefined&&row[key]!=="").map(([key,label])=><span key={key}><small>{label}</small><b>{formatValue(row[key])}</b></span>)}</div>{row.source_url&&<a href={row.source_url} target="_blank" rel="noreferrer">Open source</a>}</div>)}</div>}
+    {loadingRows?<div className="panel page-empty"><p>Loading your records…</p></div>:rows.length===0?<div className="panel page-empty"><h2>No records yet</h2><p>{active==="Video Library"?"Authorized media assets and generated videos will appear here.":active==="Production Queue"?"New research, script and video jobs will appear here.":active==="Publishing"?"Approved and scheduled uploads will appear here.":"Analytics will appear here after performance sync."}</p><span className="idle"><i/> WAITING FOR DATA</span></div>:<div className="panel records-panel">{rows.map(row=><div className="record-row" key={row.id}><div className="record-main"><b>{row.input?.topic||row.title||row.job_type||"Performance snapshot"}</b><small>{row.job_type||row.source_type||row.privacy_status||row.media_kind||"Record"} · {row.status||"Captured"}</small>{row.job_type==="ai_research"&&<button type="button" className="secondary-action" disabled={!!busy||rows.some(item=>item.job_type==="ai_script"&&item.input?.research_job_id===row.id)} onClick={()=>queueScript(row)}>{rows.some(item=>item.job_type==="ai_script"&&item.input?.research_job_id===row.id)?"Script task created":busy===row.id?"Adding…":"Create script task"}</button>}{row.job_type==="ai_script"&&<button type="button" className="secondary-action" disabled={!!busy||rows.some(item=>item.job_type==="seo"&&item.input?.script_job_id===row.id)} onClick={()=>queueSeo(row)}>{rows.some(item=>item.job_type==="seo"&&item.input?.script_job_id===row.id)?"SEO task created":busy===row.id?"Adding…":"Create SEO task"}</button>}{row.job_type==="seo"&&<button type="button" className="secondary-action" disabled={!!busy||rows.some(item=>item.job_type==="ai_video"&&item.input?.seo_job_id===row.id)} onClick={()=>queueVideo(row)}>{rows.some(item=>item.job_type==="ai_video"&&item.input?.seo_job_id===row.id)?"Video task created":busy===row.id?"Adding…":"Create video task"}</button>}</div><div className="record-details">{fields.filter(([key])=>row[key]!==null&&row[key]!==undefined&&row[key]!=="").map(([key,label])=><span key={key}><small>{label}</small><b>{formatValue(row[key])}</b></span>)}</div>{row.source_url&&<a href={row.source_url} target="_blank" rel="noreferrer">Open source</a>}</div>)}</div>}
   </div>;
 }
