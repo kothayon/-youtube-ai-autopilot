@@ -34,3 +34,9 @@
 
 .settings-panel{display:grid;gap:12px;max-width:760px}.settings-panel h3{font:600 14px 'Space Grotesk';margin:8px 0 0;color:#dfe5f5}.settings-panel label{font-size:11px;color:#b6c0d2}.settings-panel input:not([type=checkbox]),.settings-panel select{width:100%;background:#0b1220;border:1px solid #34415c;border-radius:8px;padding:12px;color:#eef2ff;font:13px 'DM Sans'}.choice-row{display:flex;gap:20px;flex-wrap:wrap}.choice-row label,.switch-row{display:flex;align-items:center;gap:8px}.settings-message{font-size:11px;color:#9cb9ae}.record-row{padding:14px 0;border-bottom:1px solid #27334b;display:grid;gap:7px}.record-row:last-child{border-bottom:0}.record-row>b{font-size:12px}.record-row>small{font-size:10px;color:#8996ad}
 @media(max-width:760px){.settings-panel{padding:15px}}
+
+
+/* Visible channel connection action on desktop and mobile */
+.welcome-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.connect-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap}
+@media(max-width:700px){.welcome-actions{width:100%;justify-content:space-between}.connect-cta{flex:1}}
