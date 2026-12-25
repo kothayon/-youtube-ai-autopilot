@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Activity, Bot, Clapperboard, Clock3, Film, Gauge, Image, LayoutDashboard, ListVideo, Search, Settings, ShieldCheck, Sparkles, UploadCloud, Youtube, BarChart3, CircleDot, LogOut, RefreshCw, Mail } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase";
 
-const AUTH_REDIRECT_URL = "https://youtube-ai-autopilot-kothayon.vercel.app";
+const AUTH_REDIRECT_URL = window.location.origin;
 
 const agents = [
   ["Research","Find topics and authorized source assets",Search],
@@ -79,7 +79,7 @@ export default function App() {
       <div className="sidebar-bottom"><div className="secure"><ShieldCheck size={17}/><span>Private by default</span></div><small>{session.user.email}</small><button className="logout" onClick={signOut}><LogOut size={14}/> Sign out</button></div>
     </aside>
     <main className="main"><header className="topbar"><div className="crumb">Workspace <span>/</span> {active}</div><div className="top-right"><span className="status"><i className="green-dot"/> Supabase connected</span><button className="icon-button" onClick={()=>loadDashboard(session.user.id)} title="Refresh data"><RefreshCw size={16}/></button><div className="avatar">{(session.user.email||"U").slice(0,1).toUpperCase()}</div></div></header>
-      <section className="content"><div className="welcome"><div><div className="eyebrow"><CircleDot size={13}/> MULTI-AGENT CONTROL CENTER</div><h1>{active==="Overview"?"Your content command center":active}</h1><p>Coordinate your YouTube production workflow from research to performance insights.</p></div><div className="date-chip">SHORTS + LONG-FORM</div></div>
+      <section className="content"><div className="welcome"><div><div className="eyebrow"><CircleDot size={13}/> MULTI-AGENT CONTROL CENTER</div><h1>{active==="Overview"?"Your content command center":active}</h1><p>Coordinate your YouTube production workflow from research to performance insights.</p></div><div className="welcome-actions"><div className="date-chip">SHORTS + LONG-FORM</div><a className="primary connect-cta" href="?page=Channels"><Youtube size={16}/> Connect YouTube</a></div></div>
         <div className="notice"><ShieldCheck size={19}/><div><b>Safe publishing is enabled</b><span>New videos remain private until you review and approve them. Only use content you own or are authorized to publish.</span></div></div>
         <div className="mobile-workspace-tabs">{nav.map(([label,Icon])=><a key={label} href={label==="Overview"?"./":"?page="+encodeURIComponent(label)} className={active===label?"active":""} aria-current={active===label?"page":undefined}><Icon size={15}/>{label}</a>)}</div>
         {active === "Overview" && <>
