@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Activity, Bot, Clapperboard, Clock3, Film, Gauge, Image, LayoutDashboard, ListVideo, Search, Settings, ShieldCheck, Sparkles, UploadCloud, Youtube, BarChart3, CircleDot, LogOut, RefreshCw, Mail } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase";
 
-const AUTH_REDIRECT_URL = "https://youtube-ai-autopilot-g1wznratg-kothayon.vercel.app";
+const AUTH_REDIRECT_URL = "https://youtube-ai-autopilot-kothayon.vercel.app";
 
 const agents = [
   ["Research","Find topics and authorized source assets",Search],
