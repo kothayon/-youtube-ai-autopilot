@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Activity, Bot, Clapperboard, Clock3, Film, Gauge, Image, LayoutDashboard, ListVideo, Search, Settings, ShieldCheck, Sparkles, UploadCloud, Youtube, BarChart3, CircleDot, LogOut, RefreshCw, Mail } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase";
 
+const AUTH_REDIRECT_URL = "https://youtube-ai-autopilot-g1wznratg-kothayon.vercel.app";
+
 const agents = [
   ["Research","Find topics and authorized source assets",Search],
   ["Script","Create hooks, scripts and scene plans",Sparkles],
@@ -55,7 +57,7 @@ export default function App() {
   async function sendLoginLink(e){
     e.preventDefault(); if(!supabase||!email.trim())return;
     setLoading(true);setAuthMessage("");
-    const {error}=await supabase.auth.signInWithOtp({email:email.trim(),options:{emailRedirectTo:window.location.origin}});
+    const {error}=await supabase.auth.signInWithOtp({email:email.trim(),options:{emailRedirectTo:AUTH_REDIRECT_URL}});
     setAuthMessage(error?error.message:"Login link sent. Open your email on this device and tap the link to sign in.");
     setLoading(false);
   }
