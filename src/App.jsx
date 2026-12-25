@@ -16,7 +16,7 @@ const agents = [
 const nav = [["Overview",LayoutDashboard],["Channels",Youtube],["Video Library",Film],["Production Queue",ListVideo],["Publishing",Clock3],["Analytics",Activity],["Agent Settings",Settings]];
 
 export default function App() {
-  const [active,setActive] = useState("Overview");
+  const [active,setActive] = useState(()=>new URLSearchParams(window.location.search).get("page") || "Overview");
   const [session,setSession] = useState(null);
   const [email,setEmail] = useState("");
   const [authMessage,setAuthMessage] = useState("");
@@ -75,13 +75,13 @@ export default function App() {
 
   return <div className="app-shell">
     <aside className="sidebar"><div className="brand"><div className="brand-icon"><Bot size={22}/></div><div><b>YT AUTOPILOT</b><small>AI WORKSPACE</small></div></div><div className="workspace-label">WORKSPACE</div>
-      <nav>{nav.map(([label,Icon])=><button type="button" key={label} className={active===label?"nav-item selected":"nav-item"} onClick={()=>{setActive(label);window.scrollTo({top:0,behavior:"smooth"});}}><Icon size={18}/><span>{label}</span></button>)}</nav>
+      <nav>{nav.map(([label,Icon])=><a key={label} href={label==="Overview"?"./":"?page="+encodeURIComponent(label)} className={active===label?"nav-item selected":"nav-item"} aria-current={active===label?"page":undefined}><Icon size={18}/><span>{label}</span></a>)}</nav>
       <div className="sidebar-bottom"><div className="secure"><ShieldCheck size={17}/><span>Private by default</span></div><small>{session.user.email}</small><button className="logout" onClick={signOut}><LogOut size={14}/> Sign out</button></div>
     </aside>
     <main className="main"><header className="topbar"><div className="crumb">Workspace <span>/</span> {active}</div><div className="top-right"><span className="status"><i className="green-dot"/> Supabase connected</span><button className="icon-button" onClick={()=>loadDashboard(session.user.id)} title="Refresh data"><RefreshCw size={16}/></button><div className="avatar">{(session.user.email||"U").slice(0,1).toUpperCase()}</div></div></header>
       <section className="content"><div className="welcome"><div><div className="eyebrow"><CircleDot size={13}/> MULTI-AGENT CONTROL CENTER</div><h1>{active==="Overview"?"Your content command center":active}</h1><p>Coordinate your YouTube production workflow from research to performance insights.</p></div><div className="date-chip">SHORTS + LONG-FORM</div></div>
         <div className="notice"><ShieldCheck size={19}/><div><b>Safe publishing is enabled</b><span>New videos remain private until you review and approve them. Only use content you own or are authorized to publish.</span></div></div>
-        <div className="mobile-workspace-tabs">{nav.map(([label,Icon])=><button type="button" key={label} className={active===label?"active":""} onClick={()=>{setActive(label);window.scrollTo({top:0,behavior:"smooth"});}}><Icon size={15}/>{label}</button>)}</div>
+        <div className="mobile-workspace-tabs">{nav.map(([label,Icon])=><a key={label} href={label==="Overview"?"./":"?page="+encodeURIComponent(label)} className={active===label?"active":""} aria-current={active===label?"page":undefined}><Icon size={15}/>{label}</a>)}</div>
         {active === "Overview" && <>
         <div className="section-heading"><div><h2>Production overview</h2><p>Live counts from your Supabase workspace.</p></div><button className="refresh-button" onClick={()=>loadDashboard(session.user.id)} disabled={refreshing}><RefreshCw size={14} className={refreshing?"spin":""}/>{refreshing?"Refreshing":"Refresh data"}</button></div>
         {dataError&&<div className="error-banner">Database query error: {dataError}</div>}
