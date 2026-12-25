@@ -27,3 +27,7 @@
 .new-job-form textarea{resize:vertical;min-height:95px;line-height:1.5}
 .new-job-form input:focus,.new-job-form textarea:focus,.new-job-form select:focus{border-color:#8d83ff}
 .new-job-form small{font-size:10px;color:#8491aa;line-height:1.5}
+
+.secondary-action{display:inline-flex;align-items:center;justify-content:center;margin-top:9px;padding:8px 11px;border:1px solid #514b8e;border-radius:8px;background:#211e3d;color:#d8d2ff;font-size:11px;font-weight:700;cursor:pointer}
+.secondary-action:disabled{opacity:.55;cursor:not-allowed}
+.record-main{min-width:0}
