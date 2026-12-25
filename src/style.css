@@ -19,3 +19,11 @@
 .mobile-workspace-tabs a{ text-decoration:none;flex:0 0 auto;display:flex;align-items:center;gap:7px;border:1px solid #293650;border-radius:9px;background:#101a2d;color:#aebbd1;padding:10px 12px;font:500 11px 'DM Sans';cursor:pointer}
 .mobile-workspace-tabs a.active{background:#26345a;border-color:#7770ef;color:#fff}
 @media(min-width:761px){.mobile-workspace-tabs{display:none}}
+
+.new-job-form{padding:20px;gap:11px}
+.new-job-form .panel-title{margin-bottom:5px}
+.new-job-form label{font-size:11px;color:#b6c0d2;margin-top:3px}
+.new-job-form input,.new-job-form textarea,.new-job-form select{width:100%;background:#0b1220;border:1px solid #34415c;border-radius:8px;padding:12px;color:#eef2ff;font:13px 'DM Sans';outline:none}
+.new-job-form textarea{resize:vertical;min-height:95px;line-height:1.5}
+.new-job-form input:focus,.new-job-form textarea:focus,.new-job-form select:focus{border-color:#8d83ff}
+.new-job-form small{font-size:10px;color:#8491aa;line-height:1.5}
