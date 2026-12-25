@@ -47,10 +47,17 @@ export default function App() {
   },[]);
 
   useEffect(()=>{
-    if(!supabase) return;
-    supabase.auth.getSession().then(({data})=>setSession(data.session));
+    if (!supabase) return;
+    let alive = true;
+    supabase.auth.getSession().then(({data,error})=>{
+      if (!alive) return;
+      if (error) setAuthMessage('Session error: ' + error.message);
+      setSession(data?.session ?? null);
+    }).catch(error=>{
+      if (alive) setAuthMessage('Session error: ' + (error instanceof Error ? error.message : String(error)));
+    });
     const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next));
-    return ()=>subscription.unsubscribe();
+    return ()=>{ alive=false; subscription.unsubscribe(); };
   },[]);
   useEffect(()=>{ if(session?.user?.id) loadDashboard(session.user.id); },[session?.user?.id,loadDashboard]);
 
@@ -214,15 +221,20 @@ function WorkspacePage({active,channels,session}) {
   }
 
   async function connect(role) {
-    if(!supabase) return;
-    setBusy(role); setMessage("");
-    const {data,error}=await supabase.functions.invoke("youtube-oauth",{body:{role}});
-    if(error || !data?.authorization_url) {
-      setMessage(data?.error || error?.message || "YouTube connection could not start. Check the server OAuth configuration.");
-      setBusy("");
-      return;
+    if (!supabase) { setMessage('Supabase client is not configured.'); return; }
+    setBusy(role); setMessage('');
+    try {
+      const { data, error } = await supabase.functions.invoke('youtube-oauth', { body: { role } });
+      if (error) throw new Error(error.message || 'Supabase Edge Function request failed.');
+      if (data?.error) throw new Error(data.error);
+      if (!data?.authorization_url) throw new Error('OAuth function did not return authorization_url.');
+      const target = new URL(data.authorization_url);
+      if (target.protocol !== 'https:') throw new Error('OAuth URL must use HTTPS.');
+      window.location.assign(target.toString());
+    } catch (error) {
+      setMessage('YouTube connect failed: ' + (error instanceof Error ? error.message : String(error)));
+      setBusy('');
     }
-    window.location.assign(data.authorization_url);
   }
 
   useEffect(()=>{
