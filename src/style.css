@@ -14,3 +14,8 @@
 .page-empty p{color:#8491aa;font-size:13px}
 .connected-panel{margin-top:4px}
 @media(max-width:760px){.channel-connect-grid{grid-template-columns:1fr}.workspace-page{min-height:360px}}
+
+.mobile-workspace-tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 0 14px;margin:-10px 0 22px;scrollbar-width:thin}
+.mobile-workspace-tabs button{flex:0 0 auto;display:flex;align-items:center;gap:7px;border:1px solid #293650;border-radius:9px;background:#101a2d;color:#aebbd1;padding:10px 12px;font:500 11px 'DM Sans';cursor:pointer}
+.mobile-workspace-tabs button.active{background:#26345a;border-color:#7770ef;color:#fff}
+@media(min-width:761px){.mobile-workspace-tabs{display:none}}
