@@ -54,6 +54,13 @@ export default function App() {
   },[]);
   useEffect(()=>{ if(session?.user?.id) loadDashboard(session.user.id); },[session?.user?.id,loadDashboard]);
 
+  async function signInWithGoogle(){
+    if(!supabase) return;
+    setLoading(true); setAuthMessage("");
+    const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:AUTH_REDIRECT_URL}});
+    if(error){setAuthMessage(error.message);setLoading(false);}
+  }
+
   async function sendLoginLink(e){
     e.preventDefault(); if(!supabase||!email.trim())return;
     setLoading(true);setAuthMessage("");
@@ -64,7 +71,7 @@ export default function App() {
   async function signOut(){await supabase?.auth.signOut();setStats({assets:"—",scheduled:"—",published:"—",views:"—"});}
 
   if(!supabaseConfigured) return <div className="auth-screen"><div className="auth-card"><div className="brand-icon"><Bot size={24}/></div><h1>Supabase setup needed</h1><p>Set the Supabase URL and publishable key in your deployment environment, then reload this page.</p></div></div>;
-  if(!session) return <div className="auth-screen"><form className="auth-card" onSubmit={sendLoginLink}><div className="brand-icon"><Bot size={24}/></div><div className="eyebrow">YT AUTOPILOT · SECURE SIGN IN</div><h1>Sign in to your workspace</h1><p>Use your email to receive a one-time sign-in link. Only your own account data will be visible.</p><label htmlFor="email">Email address</label><input id="email" type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/><button className="primary" disabled={loading}><Mail size={16}/>{loading?"Sending…":"Send secure login link"}</button>{authMessage&&<div className="auth-message">{authMessage}</div>}<small>Authentication is handled by Supabase. No password is stored in this app.</small></form></div>;
+  if(!session) return <div className="auth-screen"><form className="auth-card" onSubmit={sendLoginLink}><div className="brand-icon"><Bot size={24}/></div><div className="eyebrow">YT AUTOPILOT · SECURE SIGN IN</div><h1>Sign in to your workspace</h1><p>Sign in securely with Google or receive a one-time link by email. Only your own account data will be visible.</p><button type="button" className="oauth-button" onClick={signInWithGoogle} disabled={loading}><span className="google-mark">G</span>Continue with Google</button><div className="auth-divider"><span>OR CONTINUE WITH EMAIL</span></div><label htmlFor="email">Email address</label><input id="email" type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/><button className="primary" disabled={loading}><Mail size={16}/>{loading?"Sending…":"Send secure login link"}</button>{authMessage&&<div className="auth-message">{authMessage}</div>}<small>Authentication is handled by Supabase. No password is stored in this app.</small></form></div>;
 
   return <div className="app-shell">
     <aside className="sidebar"><div className="brand"><div className="brand-icon"><Bot size={22}/></div><div><b>YT AUTOPILOT</b><small>AI WORKSPACE</small></div></div><div className="workspace-label">WORKSPACE</div>
