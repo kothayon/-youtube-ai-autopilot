@@ -102,6 +102,37 @@ function WorkspacePage({active,channels,session}) {
   const [rows,setRows]=useState([]);
   const [loadingRows,setLoadingRows]=useState(false);
   const [loadError,setLoadError]=useState("");
+  const [ideaTitle,setIdeaTitle]=useState("");
+  const [ideaBrief,setIdeaBrief]=useState("");
+  const [mediaKind,setMediaKind]=useState("short");
+  const [creating,setCreating]=useState(false);
+
+  async function createResearchJob(e) {
+    e.preventDefault();
+    if(!ideaTitle.trim() || !session?.user?.id) return;
+    setCreating(true); setMessage("");
+    const payload = {
+      user_id: session.user.id,
+      job_type: "ai_research",
+      media_kind: mediaKind,
+      status: "queued",
+      input: {
+        topic: ideaTitle.trim(),
+        brief: ideaBrief.trim(),
+        format: mediaKind,
+        requested_outputs: ["research_summary","audience_angle","hook_options","script_outline","seo_keywords"],
+        safety: "Use original ideas or material explicitly authorized by the rights holder. Do not copy third-party videos."
+      }
+    };
+    const {data,error}=await supabase.from("video_jobs").insert(payload).select("id,job_type,media_kind,status,error_message,created_at,input").single();
+    if(error) setMessage("Could not create job: "+error.message);
+    else {
+      setRows(current=>[data,...current]);
+      setIdeaTitle(""); setIdeaBrief("");
+      setMessage("Research job saved to your production queue. AI processing is not connected yet.");
+    }
+    setCreating(false);
+  }
 
   async function connect(role) {
     if(!supabase) return;
@@ -177,6 +208,19 @@ function WorkspacePage({active,channels,session}) {
   return <div className="workspace-page">
     <div className="section-heading"><div><h2>{active}</h2><p>{descriptions[active]||"Workspace records"}</p></div><span className="agent-count">{rows.length} RECORDS</span></div>
     {loadError&&<div className="error-banner">Could not load {active.toLowerCase()}: {loadError}</div>}
+    {active==="Production Queue"&&<form className="panel new-job-form" onSubmit={createResearchJob}>
+      <div className="panel-title"><h2>Start a production</h2><span>STEP 1 · RESEARCH</span></div>
+      <label htmlFor="idea-title">Video topic / working title</label>
+      <input id="idea-title" required maxLength="180" value={ideaTitle} onChange={e=>setIdeaTitle(e.target.value)} placeholder="Example: A short story about a lost child"/>
+      <label htmlFor="idea-brief">What should the video cover?</label>
+      <textarea id="idea-brief" rows="4" maxLength="3000" value={ideaBrief} onChange={e=>setIdeaBrief(e.target.value)} placeholder="Audience, language, tone, key points and any instructions…"/>
+      <label htmlFor="media-kind">Video format</label>
+      <select id="media-kind" value={mediaKind} onChange={e=>setMediaKind(e.target.value)}><option value="short">YouTube Shorts</option><option value="long">Long-form video</option></select>
+      <button className="primary" type="submit" disabled={creating}>{creating?"Saving…":"Add to research queue"}</button>
+      <small>Creates a saved research task only. It will not upload or publish anything.</small>
+    </form>}
+    {message&&<div className={message.startsWith("Could not")?"error-banner":"auth-message"}>{message}</div>}
+
     {loadingRows?<div className="panel page-empty"><p>Loading your records…</p></div>:rows.length===0?<div className="panel page-empty"><h2>No records yet</h2><p>{active==="Video Library"?"Authorized media assets and generated videos will appear here.":active==="Production Queue"?"New research, script and video jobs will appear here.":active==="Publishing"?"Approved and scheduled uploads will appear here.":"Analytics will appear here after performance sync."}</p><span className="idle"><i/> WAITING FOR DATA</span></div>:<div className="panel records-panel">{rows.map(row=><div className="record-row" key={row.id}><div className="record-main"><b>{row.title||row.job_type||"Performance snapshot"}</b><small>{row.source_type||row.privacy_status||row.media_kind||"Record"} · {row.status||"Captured"}</small></div><div className="record-details">{fields.filter(([key])=>row[key]!==null&&row[key]!==undefined&&row[key]!=="").map(([key,label])=><span key={key}><small>{label}</small><b>{formatValue(row[key])}</b></span>)}</div>{row.source_url&&<a href={row.source_url} target="_blank" rel="noreferrer">Open source</a>}</div>)}</div>}
   </div>;
 }
