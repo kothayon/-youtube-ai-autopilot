@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Activity, Bot, Clapperboard, Clock3, Film, Gauge, Image, LayoutDashboard, ListVideo, Search, Settings, ShieldCheck, Sparkles, UploadCloud, Youtube, BarChart3, CircleDot, LogOut, RefreshCw, Mail } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase";
 
-const AUTH_REDIRECT_URL = "https://youtube-ai-autopilot-kothayon.vercel.app";
+const AUTH_REDIRECT_URL = window.location.origin;
 
 const agents = [
   ["Research","Find topics and authorized source assets",Search],
@@ -29,6 +29,7 @@ export default function App() {
   const loadDashboard = useCallback(async (userId) => {
     if (!supabase || !userId) return;
     setRefreshing(true); setDataError("");
+    try {
     const [assets,jobs,published,analytics,channelRows] = await Promise.all([
       supabase.from("media_assets").select("id",{count:"exact",head:true}).eq("user_id",userId),
       supabase.from("publish_jobs").select("id",{count:"exact",head:true}).eq("user_id",userId).in("status",["scheduled","queued"]),
@@ -43,30 +44,52 @@ export default function App() {
       setStats({assets:assets.count??0,scheduled:jobs.count??0,published:published.count??0,views:totalViews.toLocaleString()});
       setChannels(channelRows.data||[]);
     }
-    setRefreshing(false);
+    } catch(error) {
+      setDataError(error instanceof Error?error.message:String(error));
+    } finally {
+      setRefreshing(false);
+    }
   },[]);
 
   useEffect(()=>{
-    if(!supabase) return;
-    supabase.auth.getSession().then(({data})=>setSession(data.session));
+    if (!supabase) return;
+    let alive = true;
+    supabase.auth.getSession().then(({data,error})=>{
+      if (!alive) return;
+      if (error) setAuthMessage('Session error: ' + error.message);
+      setSession(data?.session ?? null);
+    }).catch(error=>{
+      if (alive) setAuthMessage('Session error: ' + (error instanceof Error ? error.message : String(error)));
+    });
     const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next));
-    return ()=>subscription.unsubscribe();
+    return ()=>{ alive=false; subscription.unsubscribe(); };
   },[]);
   useEffect(()=>{ if(session?.user?.id) loadDashboard(session.user.id); },[session?.user?.id,loadDashboard]);
 
   async function signInWithGoogle(){
     if(!supabase) return;
     setLoading(true); setAuthMessage("");
-    const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:AUTH_REDIRECT_URL}});
-    if(error){setAuthMessage(error.message);setLoading(false);}
+    try {
+      const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:AUTH_REDIRECT_URL}});
+      if(error) throw error;
+    } catch(error) {
+      setAuthMessage("Google sign-in failed: "+(error instanceof Error?error.message:String(error)));
+      setLoading(false);
+    }
   }
 
   async function sendLoginLink(e){
     e.preventDefault(); if(!supabase||!email.trim())return;
     setLoading(true);setAuthMessage("");
-    const {error}=await supabase.auth.signInWithOtp({email:email.trim(),options:{emailRedirectTo:AUTH_REDIRECT_URL}});
-    setAuthMessage(error?error.message:"Login link sent. Open your email on this device and tap the link to sign in.");
-    setLoading(false);
+    try {
+      const {error}=await supabase.auth.signInWithOtp({email:email.trim(),options:{emailRedirectTo:AUTH_REDIRECT_URL}});
+      if(error) throw error;
+      setAuthMessage("Login link sent. Open your email on this device and tap the link to sign in.");
+    } catch(error) {
+      setAuthMessage("Email login failed: "+(error instanceof Error?error.message:String(error)));
+    } finally {
+      setLoading(false);
+    }
   }
   async function signOut(){await supabase?.auth.signOut();setStats({assets:"—",scheduled:"—",published:"—",views:"—"});}
 
@@ -79,7 +102,7 @@ export default function App() {
       <div className="sidebar-bottom"><div className="secure"><ShieldCheck size={17}/><span>Private by default</span></div><small>{session.user.email}</small><button className="logout" onClick={signOut}><LogOut size={14}/> Sign out</button></div>
     </aside>
     <main className="main"><header className="topbar"><div className="crumb">Workspace <span>/</span> {active}</div><div className="top-right"><span className="status"><i className="green-dot"/> Supabase connected</span><button className="icon-button" onClick={()=>loadDashboard(session.user.id)} title="Refresh data"><RefreshCw size={16}/></button><div className="avatar">{(session.user.email||"U").slice(0,1).toUpperCase()}</div></div></header>
-      <section className="content"><div className="welcome"><div><div className="eyebrow"><CircleDot size={13}/> MULTI-AGENT CONTROL CENTER</div><h1>{active==="Overview"?"Your content command center":active}</h1><p>Coordinate your YouTube production workflow from research to performance insights.</p></div><div className="date-chip">SHORTS + LONG-FORM</div></div>
+      <section className="content"><div className="welcome"><div><div className="eyebrow"><CircleDot size={13}/> MULTI-AGENT CONTROL CENTER</div><h1>{active==="Overview"?"Your content command center":active}</h1><p>Coordinate your YouTube production workflow from research to performance insights.</p></div><div className="welcome-actions"><div className="date-chip">SHORTS + LONG-FORM</div><a className="primary connect-cta" href="?page=Channels"><Youtube size={16}/> Connect YouTube</a></div></div>
         <div className="notice"><ShieldCheck size={19}/><div><b>Safe publishing is enabled</b><span>New videos remain private until you review and approve them. Only use content you own or are authorized to publish.</span></div></div>
         <div className="mobile-workspace-tabs">{nav.map(([label,Icon])=><a key={label} href={label==="Overview"?"./":"?page="+encodeURIComponent(label)} className={active===label?"active":""} aria-current={active===label?"page":undefined}><Icon size={15}/>{label}</a>)}</div>
         {active === "Overview" && <>
@@ -214,15 +237,20 @@ function WorkspacePage({active,channels,session}) {
   }
 
   async function connect(role) {
-    if(!supabase) return;
-    setBusy(role); setMessage("");
-    const {data,error}=await supabase.functions.invoke("youtube-oauth",{body:{role}});
-    if(error || !data?.authorization_url) {
-      setMessage(data?.error || error?.message || "YouTube connection could not start. Check the server OAuth configuration.");
-      setBusy("");
-      return;
+    if (!supabase) { setMessage('Supabase client is not configured.'); return; }
+    setBusy(role); setMessage('');
+    try {
+      const { data, error } = await supabase.functions.invoke('youtube-oauth', { body: { role } });
+      if (error) throw new Error(error.message || 'Supabase Edge Function request failed.');
+      if (data?.error) throw new Error(data.error);
+      if (!data?.authorization_url) throw new Error('OAuth function did not return authorization_url.');
+      const target = new URL(data.authorization_url);
+      if (target.protocol !== 'https:') throw new Error('OAuth URL must use HTTPS.');
+      window.location.assign(target.toString());
+    } catch (error) {
+      setMessage('YouTube connect failed: ' + (error instanceof Error ? error.message : String(error)));
+      setBusy('');
     }
-    window.location.assign(data.authorization_url);
   }
 
   useEffect(()=>{
@@ -268,7 +296,8 @@ function WorkspacePage({active,channels,session}) {
     <div className="notice"><ShieldCheck size={19}/><div><b>Authorization is separate for each channel</b><span>Sign in with the Google account that owns or manages each channel. Reusing source videos still requires permission from the rights holder.</span></div></div>
   </div>;
 
-  if(active==="Agent Settings") return <div className="workspace-page"><div className="panel page-empty"><h2>Agent Settings</h2><p>{descriptions[active]}</p><span className="idle"><i/> WAITING FOR SETUP</span></div></div>;
+  if(active==="Agent Settings") return <AgentSettingsPanel session={session} />;
+  if(active==="Publishing") return <PublishingPanel session={session} channels={channels} />;
 
   const fields = {
     "Video Library":[["title","Title"],["source_type","Source"],["media_kind","Format"],["status","Status"],["created_at","Added"]],
@@ -301,5 +330,41 @@ function WorkspacePage({active,channels,session}) {
     {message&&<div className={message.startsWith("Could not")?"error-banner":"auth-message"}>{message}</div>}
 
     {loadingRows?<div className="panel page-empty"><p>Loading your records…</p></div>:rows.length===0?<div className="panel page-empty"><h2>No records yet</h2><p>{active==="Video Library"?"Authorized media assets and generated videos will appear here.":active==="Production Queue"?"New research, script and video jobs will appear here.":active==="Publishing"?"Approved and scheduled uploads will appear here.":"Analytics will appear here after performance sync."}</p><span className="idle"><i/> WAITING FOR DATA</span></div>:<div className="panel records-panel">{rows.map(row=><div className="record-row" key={row.id}><div className="record-main"><b>{row.input?.topic||row.title||row.job_type||"Performance snapshot"}</b><small>{row.job_type||row.source_type||row.privacy_status||row.media_kind||"Record"} · {row.status||"Captured"}</small>{row.job_type==="ai_research"&&<button type="button" className="secondary-action" disabled={!!busy||rows.some(item=>item.job_type==="ai_script"&&item.input?.research_job_id===row.id)} onClick={()=>queueScript(row)}>{rows.some(item=>item.job_type==="ai_script"&&item.input?.research_job_id===row.id)?"Script task created":busy===row.id?"Adding…":"Create script task"}</button>}{row.job_type==="ai_script"&&<button type="button" className="secondary-action" disabled={!!busy||rows.some(item=>item.job_type==="seo"&&item.input?.script_job_id===row.id)} onClick={()=>queueSeo(row)}>{rows.some(item=>item.job_type==="seo"&&item.input?.script_job_id===row.id)?"SEO task created":busy===row.id?"Adding…":"Create SEO task"}</button>}{row.job_type==="seo"&&<button type="button" className="secondary-action" disabled={!!busy||rows.some(item=>item.job_type==="ai_video"&&item.input?.seo_job_id===row.id)} onClick={()=>queueVideo(row)}>{rows.some(item=>item.job_type==="ai_video"&&item.input?.seo_job_id===row.id)?"Video task created":busy===row.id?"Adding…":"Create video task"}</button>}</div><div className="record-details">{fields.filter(([key])=>row[key]!==null&&row[key]!==undefined&&row[key]!=="").map(([key,label])=><span key={key}><small>{label}</small><b>{formatValue(row[key])}</b></span>)}</div>{row.source_url&&<a href={row.source_url} target="_blank" rel="noreferrer">Open source</a>}</div>)}</div>}
+  </div>;
+}
+
+
+function AgentSettingsPanel({session}) {
+  const defaults={source_mode:"both",media_formats:["short","long"],default_privacy:"private",auto_publish_enabled:false,daily_publish_limit:2,timezone:"Asia/Kolkata"};
+  const [settings,setSettings]=useState(defaults),[busy,setBusy]=useState(false),[message,setMessage]=useState("Loading saved settings…");
+  useEffect(()=>{let alive=true;(async()=>{const {data,error}=await supabase.from("automation_settings").select("source_mode,media_formats,default_privacy,auto_publish_enabled,daily_publish_limit,timezone").eq("user_id",session.user.id).maybeSingle();if(!alive)return;if(data)setSettings({...defaults,...data});setMessage(error?"Could not load settings: "+error.message:"Settings ready.");})();return()=>{alive=false};},[session.user.id]);
+  const save=async()=>{setBusy(true);setMessage("");let r=await supabase.from("automation_settings").update(settings).eq("user_id",session.user.id).select("user_id").maybeSingle();if(!r.error&&!r.data)r=await supabase.from("automation_settings").insert({user_id:session.user.id,...settings});setMessage(r.error?"Save failed: "+r.error.message:"Settings saved.");setBusy(false);};
+  const toggle=(v)=>setSettings(s=>({...s,media_formats:s.media_formats.includes(v)?s.media_formats.filter(x=>x!==v):[...s.media_formats,v]}));
+  return <div className="workspace-page"><div className="section-heading"><div><h2>Agent Settings</h2><p>Configure workflow behavior and publishing safety.</p></div></div><div className="panel settings-panel">
+    <h3>Content workflow</h3><label>Source mode</label><select value={settings.source_mode} onChange={e=>setSettings(s=>({...s,source_mode:e.target.value}))}><option value="both">Both: source research + original ideas</option><option value="source">Connected source channel</option><option value="original">Original ideas only</option></select>
+    <label>Video formats</label><div className="choice-row"><label><input type="checkbox" checked={settings.media_formats.includes("short")} onChange={()=>toggle("short")}/> Shorts</label><label><input type="checkbox" checked={settings.media_formats.includes("long")} onChange={()=>toggle("long")}/> Long-form</label></div>
+    <h3>Publishing controls</h3><label>Default privacy</label><select value={settings.default_privacy} onChange={e=>setSettings(s=>({...s,default_privacy:e.target.value}))}><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select>
+    <label className="switch-row"><input type="checkbox" checked={settings.auto_publish_enabled} onChange={e=>setSettings(s=>({...s,auto_publish_enabled:e.target.checked}))}/> Enable automatic publishing</label>
+    <label>Daily publishing limit</label><input type="number" min="1" max="20" value={settings.daily_publish_limit} onChange={e=>setSettings(s=>({...s,daily_publish_limit:Number(e.target.value)}))}/>
+    <label>Timezone</label><input value={settings.timezone} onChange={e=>setSettings(s=>({...s,timezone:e.target.value}))}/>
+    <button className="primary" disabled={busy} onClick={save}>{busy?"Saving…":"Save settings"}</button><p className="settings-message">{message}</p>
+  </div></div>;
+}
+function PublishingPanel({session,channels}) {
+  const [assets,setAssets]=useState([]),[jobs,setJobs]=useState([]),[assetId,setAssetId]=useState(""),[channelId,setChannelId]=useState(""),[title,setTitle]=useState(""),[privacy,setPrivacy]=useState("private"),[scheduledAt,setScheduledAt]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState("Loading publishing data…");
+  const destinations=channels.filter(c=>c.channel_role==="destination"||c.channel_role==="both");
+  const refresh=async()=>{const [a,j]=await Promise.all([supabase.from("media_assets").select("id,title,media_kind,status").eq("user_id",session.user.id).eq("status","ready").order("created_at",{ascending:false}),supabase.from("publish_jobs").select("id,title,status,privacy_status,scheduled_at,error_message").eq("user_id",session.user.id).order("created_at",{ascending:false}).limit(50)]);if(a.error||j.error)setMessage((a.error||j.error).message);else{setAssets(a.data||[]);setJobs(j.data||[]);setMessage("Publishing queue loaded.");}};
+  useEffect(()=>{refresh();},[session.user.id]);
+  useEffect(()=>{const a=assets.find(x=>x.id===assetId);if(a)setTitle(a.title||"");},[assetId,assets]);
+  const submit=async(e)=>{e.preventDefault();if(!assetId||!channelId)return;setBusy(true);const {error}=await supabase.from("publish_jobs").insert({user_id:session.user.id,asset_id:assetId,destination_connection_id:channelId,title,privacy_status:privacy,scheduled_at:scheduledAt?new Date(scheduledAt).toISOString():null,status:"queued"});setMessage(error?"Could not save: "+error.message:"Publishing job saved to queue. Actual upload still needs the publishing worker.");if(!error){setAssetId("");setTitle("");setScheduledAt("");await refresh();}setBusy(false);};
+  return <div className="workspace-page"><div className="section-heading"><div><h2>Publishing</h2><p>Prepare a video upload and choose its destination and privacy.</p></div><button className="refresh-button" onClick={refresh}>Refresh queue</button></div>
+    <form className="panel new-job-form" onSubmit={submit}><div className="panel-title"><h2>Prepare upload</h2><span>REVIEW REQUIRED</span></div>
+    <label>Ready video</label><select required value={assetId} onChange={e=>setAssetId(e.target.value)}><option value="">Choose a ready asset</option>{assets.map(a=><option key={a.id} value={a.id}>{a.title||"Untitled"} ({a.media_kind||"video"})</option>)}</select>
+    <label>Destination channel</label><select required value={channelId} onChange={e=>setChannelId(e.target.value)}><option value="">Choose destination</option>{destinations.map(ch=><option key={ch.id} value={ch.id}>{ch.channel_title}</option>)}</select>
+    <label>Title</label><input required maxLength="100" value={title} onChange={e=>setTitle(e.target.value)} placeholder="YouTube video title"/>
+    <label>Privacy</label><select value={privacy} onChange={e=>setPrivacy(e.target.value)}><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select>
+    <label>Schedule time (optional)</label><input type="datetime-local" value={scheduledAt} onChange={e=>setScheduledAt(e.target.value)}/>
+    <button className="primary" disabled={busy||!assets.length||!destinations.length}>{busy?"Saving…":"Add to publishing queue"}</button><small>{!assets.length?"No ready video assets.":!destinations.length?"Connect a destination channel first.":"This creates a queue record only; automatic upload is not active yet."}</small></form>
+    <div className="panel"><div className="panel-title"><h2>Publishing queue</h2><span>{jobs.length} JOBS</span></div>{jobs.length?jobs.map(j=><div className="record-row" key={j.id}><b>{j.title||"Untitled upload"}</b><small>{j.status} · {j.privacy_status} · {j.scheduled_at?new Date(j.scheduled_at).toLocaleString():"Not scheduled"}</small>{j.error_message&&<small>{j.error_message}</small>}</div>):<p className="empty-state">No publishing jobs yet.</p>}</div>{message&&<div className="auth-message">{message}</div>}
   </div>;
 }
