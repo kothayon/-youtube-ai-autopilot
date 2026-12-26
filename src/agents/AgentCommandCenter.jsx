@@ -26,12 +26,15 @@ export default function AgentCommandCenter({session,supabase,onNotice,onRefresh,
   if(!rights)return onNotice("Confirm that you own this file or have permission to download and reuse it.");
   setBusy(true);
   try{
-   const {error}=await supabase.from("video_jobs").insert({
+   const {data:job,error}=await supabase.from("video_jobs").insert({
     user_id:session.user.id,job_type:"download_ingest",media_kind:"short",status:"queued",
-    input:{agent:"download",source_url:parsed.href,permission_confirmed:true,requested_outputs:["download","validate","store_private"],orchestrated_by:"boss_agent",execution_note:"Awaiting a secure server-side download worker."}
-   });
+    input:{agent:"download",source_url:parsed.href,permission_confirmed:true,requested_outputs:["download","validate","store_private"],orchestrated_by:"boss_agent"}
+   }).select("id").single();
    if(error)throw error;
-   onNotice("Download task queued. The secure download worker still needs to be deployed; no file has been downloaded yet.");
+   const {data:result,error:workerError}=await supabase.functions.invoke("download-agent-worker",{body:{job_id:job.id}});
+   if(workerError)throw workerError;
+   if(result?.error)throw new Error(result.error);
+   onNotice("Download complete. The authorized video is saved in your private Video Library.");
    setUrl("");setRights(false);onRefresh?.();
   }catch(err){onNotice("Could not queue download task: "+(err?.message||String(err)));}
   finally{setBusy(false);}
