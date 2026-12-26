@@ -58,15 +58,15 @@ export default function AgentCommandCenter({session,supabase,onNotice,onRefresh,
  return <div className="panel agent-command">
   <span className="tag">MASTER CONTROL · MULTI-AGENT</span>
   <h2>Boss Agent · Master Controller</h2>
-  <p className="muted">One controller coordinates specialist agents, tracks queue tasks and enforces the content-rights and human-approval rules.</p>
-  <div className="specialist-grid">{specialists.map((a,i)=><div className="specialist" key={a[0]}><b>{a[0]}</b><small>{a[1]}</small><em>{i===0?"Worker required":"Integration required"}</em></div>)}</div>
+  <p className="muted">One controller coordinates specialist agents and tracks tasks. AI generation and unattended publishing remain disabled until their providers, worker and correct destination channel are configured.</p>
+  <div className="specialist-grid">{specialists.map((a,i)=><div className="specialist" key={a[0]}><b>{a[0]}</b><small>{a[1]}</small><em>{i===0?"Worker deployed":"AI integration required"}</em></div>)}</div>
   {mode==="overview"&&<form onSubmit={runBoss} className="boss-form">
    <label>Instruction for Boss Agent</label><input value={task} onChange={e=>setTask(e.target.value)} required/>
    <button className="primary" disabled={busy||!task.trim()}>{busy?"Saving task…":"Queue Boss Agent task"}</button>
   </form>}
   {mode==="download"&&<form onSubmit={queueDownload} className="boss-form">
    <div className="module-divider"></div><h2>Download Agent</h2>
-   <p className="muted">Accepts an authorized direct media-file URL. YouTube watch-page URLs are not download sources. The secure worker must be deployed before queued tasks can fetch files.</p>
+   <p className="muted">Accepts an authorized direct media-file URL. YouTube watch-page URLs are not download sources. The secure worker is deployed. It accepts authorized direct media-file URLs only; a YouTube watch-page link is not a downloadable file source.</p>
    <label>Direct media-file URL</label><input type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://your-storage.example/video.mp4" required/>
    <label className="toggle"><input type="checkbox" checked={rights} onChange={e=>setRights(e.target.checked)}/> I own this file or have permission to download and reuse it.</label>
    <button className="primary" disabled={busy||!rights}>{busy?"Queueing…":"Queue Download Agent task"}</button>
