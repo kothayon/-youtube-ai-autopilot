@@ -13,22 +13,56 @@ export default async function handler(req, res) {
     const user = await userRes.json();
     const { job_id } = req.body || {};
     if (!job_id) return res.status(400).json({ error: "job_id is required." });
-    const jobRes = await fetch(supabaseUrl + "/rest/v1/video_jobs?id=eq." + encodeURIComponent(job_id) + "&user_id=eq." + encodeURIComponent(user.id) + "&select=id,job_type,input,media_kind", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
+    const jobRes = await fetch(supabaseUrl + "/rest/v1/video_jobs?id=eq." + encodeURIComponent(job_id) + "&user_id=eq." + encodeURIComponent(user.id) + "&select=id,job_type,input,media_kind,output", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
     if (!jobRes.ok) throw new Error("Could not read your research task.");
     const rows = await jobRes.json();
     if (!rows.length || rows[0].job_type !== "ai_research") return res.status(404).json({ error: "Research task not found." });
     const job = rows[0];
     const input = job.input || {};
-    const topic = input.title || input.topic || "Untitled topic";
-    const source = input.source_url || "";
-    const prompt = `Write an original Bengali YouTube Shorts script inspired only by the topic/metadata below. Do NOT copy, reproduce, or closely paraphrase any source video's dialogue, narration, or creative expression. Do not invent facts. If evidence is missing, phrase cautiously. Return valid JSON only with keys: hook, title, script, scene_plan (array of {scene, visual, narration}), description, tags (array), voiceover_notes. Target 35-55 seconds, natural spoken Bengali, strong opening, clear ending. Topic: ${topic}. Source channel: ${input.channel || "unknown"}. Published: ${input.published_at || "unknown"}. Source URL for context only: ${source}`;
-    const aiRes = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(geminiKey), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.7 } }) });
+    const topic = input.title || input.topic || "Untitled Bengali story";
+    const brief = input.brief || "";
+    const prompt = [
+      "You are a Bengali fiction writer and a Shorts screenplay director.",
+      "Create a completely ORIGINAL Bengali story for a YouTube Short. Never copy or closely paraphrase any existing story, website, book, or supplied copyrighted passage.",
+      "Preferred blended genres: Attitude, মনুষ্যত্ব, Romantic, Love, Family Connection. Use the user's topic and brief as direction.",
+      "Write natural spoken Bengali, emotional but believable dialogue, clear character identities, strong opening hook, and a satisfying twist or cliffhanger.",
+      "CRITICAL VOICE RULES:",
+      "1) Split narration and direct character dialogue into ordered segments.",
+      "2) Narrator speaks only narration. Each character speaks only their own direct dialogue.",
+      "3) A character with no direct dialogue must NOT get a voice assignment and must remain silent.",
+      "4) Never make every character speak. Do not turn actions, expressions, or scene descriptions into dialogue.",
+      "5) Each speaking character gets a stable unique character_id and distinct voice_profile (gender presentation, age impression, pitch, texture, pace, accent, personality).",
+      "6) Voice IDs must be null because no TTS provider voice catalog has been connected yet. Do not invent provider voice IDs.",
+      "7) For every segment include speaker_id, segment_type (narration or dialogue), text, emotion, delivery, scene_number, and visual_prompt. For narration speaker_id must be narrator. For dialogue speaker_id must match a speaking character.",
+      "8) Keep the narrator separate from the character voice roster. Character roster contains only characters who actually speak.",
+      "Return valid JSON only with keys: hook, title, script, characters, segments, scene_plan, description, tags, voiceover_notes.",
+      "characters is an array of {character_id,name,role,voice_profile,voice_id:null}.",
+      "segments is an array of {order,segment_type,speaker_id,text,emotion,delivery,scene_number,visual_prompt}.",
+      "scene_plan is an array of {scene,visual,narration,characters_present}.",
+      "Target 45-60 seconds. script should be the complete readable narration/dialogue transcript in order.",
+      "Topic: " + topic,
+      "User brief: " + brief,
+      "Language: Bengali."
+    ].join("\n");
+    const aiRes = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(geminiKey), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.8 } })
+    });
     const aiData = await aiRes.json();
     if (!aiRes.ok) throw new Error(aiData?.error?.message || "Gemini generation failed (HTTP " + aiRes.status + ").");
     const raw = aiData?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
     let script;
     try { script = JSON.parse(raw); } catch { throw new Error("Gemini returned an invalid script format. Please retry."); }
-    const updateRes = await fetch(supabaseUrl + "/rest/v1/video_jobs?id=eq." + encodeURIComponent(job_id) + "&user_id=eq." + encodeURIComponent(user.id), { method: "PATCH", headers: { apikey: supabaseKey, Authorization: "Bearer " + token, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ output: { ...(job.output || {}), script, generated_by: "gemini-2.5-flash" }, status: "completed", finished_at: new Date().toISOString(), error_message: null }) });
+    if (!Array.isArray(script.segments) || !Array.isArray(script.characters)) throw new Error("Gemini did not return the required character and dialogue structure. Please retry.");
+    const speakingIds = new Set(script.segments.filter(s => s.segment_type === "dialogue").map(s => s.speaker_id));
+    script.characters = script.characters.filter(c => speakingIds.has(c.character_id)).map(c => ({ ...c, voice_id: null }));
+    script.segments = script.segments.map((s, i) => ({ ...s, order: Number(s.order) || i + 1, voice_required: s.segment_type === "narration" || (s.segment_type === "dialogue" && s.speaker_id !== "narrator") }));
+    const updateRes = await fetch(supabaseUrl + "/rest/v1/video_jobs?id=eq." + encodeURIComponent(job_id) + "&user_id=eq." + encodeURIComponent(user.id), {
+      method: "PATCH",
+      headers: { apikey: supabaseKey, Authorization: "Bearer " + token, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ output: { ...(job.output || {}), script, generated_by: "gemini-2.5-flash", voice_system: "speaker-separated-v1" }, status: "completed", finished_at: new Date().toISOString(), error_message: null })
+    });
     if (!updateRes.ok) throw new Error("Script was generated but could not be saved to the queue.");
     return res.status(200).json({ ok: true, script });
   } catch (error) {
