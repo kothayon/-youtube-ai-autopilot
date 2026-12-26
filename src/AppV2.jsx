@@ -68,7 +68,7 @@ export default function App(){
   finally{setSourceBusy(false);}
  }
  async function uploadOwnedVideo(e){
-  e.preventDefault();const file=e.currentTarget.elements.videoFile?.files?.[0];
+  e.preventDefault();const form=e.currentTarget;const file=form.elements.videoFile?.files?.[0];
   if(!file)return setNotice("Choose a video file first.");
   if(!rightsConfirmed)return setNotice("Confirm that you own this video or have permission to reuse it.");
   if(!session?.user?.id)return setNotice("Sign in before uploading a video.");
@@ -91,7 +91,7 @@ export default function App(){
    if(dbError)throw dbError;
    setAssets(current=>[data,...current]);setCounts(current=>({...current,assets:current.assets+1}));
    setNotice("Video uploaded securely to your private library. It has NOT been uploaded to YouTube yet.");
-   e.currentTarget.reset();setRightsConfirmed(false);
+   form.reset();setRightsConfirmed(false);
   }catch(err){
    if(uploaded){try{await supabase.storage.from("creator-videos").remove([path]);}catch{}}
    setNotice("Video upload failed: "+errorText(err));
