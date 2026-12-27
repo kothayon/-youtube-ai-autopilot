@@ -19,7 +19,8 @@ export default function App(){
  const [session,setSession]=useState(null),[authReady,setAuthReady]=useState(false),[email,setEmail]=useState(""),[authMsg,setAuthMsg]=useState(""),[busy,setBusy]=useState(""),[refreshing,setRefreshing]=useState(false),[showProviderSetup,setShowProviderSetup]=useState(false),[page,setPage]=useState(pageFromUrl);
  const [channels,setChannels]=useState([]),[assets,setAssets]=useState([]),[jobs,setJobs]=useState([]),[publishes,setPublishes]=useState([]),[analytics,setAnalytics]=useState([]),[counts,setCounts]=useState({assets:0,scheduled:0,published:0,views:0}),[notice,setNotice]=useState(()=>new URLSearchParams(location.search).has("youtube_connected")?"Returned from Google authorization. Check the connected accounts below.":""),[error,setError]=useState("");
  const [topic,setTopic]=useState(""),[brief,setBrief]=useState(""),[format,setFormat]=useState("long"),[privacy,setPrivacy]=useState("private"),[dailyLimit,setDailyLimit]=useState(2),[autoPublish,setAutoPublish]=useState(false);
- const [sourceUrl,setSourceUrl]=useState(""),[sourcePreview,setSourcePreview]=useState(null),[sourceBusy,setSourceBusy]=useState(false),[uploadBusy,setUploadBusy]=useState(false),[rightsConfirmed,setRightsConfirmed]=useState(false);\n const [playlistUrl,setPlaylistUrl]=useState("https://youtube.com/playlist?list=PLlVpLN-5B-4HyyyzeTg5cMFRlC-qBQqzq"),[playlistLinks,setPlaylistLinks]=useState([]),[playlistBusy,setPlaylistBusy]=useState(false);
+ const [sourceUrl,setSourceUrl]=useState(""),[sourcePreview,setSourcePreview]=useState(null),[sourceBusy,setSourceBusy]=useState(false),[uploadBusy,setUploadBusy]=useState(false),[rightsConfirmed,setRightsConfirmed]=useState(false);
+ const [playlistUrl,setPlaylistUrl]=useState("https://youtube.com/playlist?list=PLlVpLN-5B-4HyyyzeTg5cMFRlC-qBQqzq"),[playlistLinks,setPlaylistLinks]=useState([]),[playlistBusy,setPlaylistBusy]=useState(false);
  useEffect(()=>{let alive=true;if(!supabase){setAuthMsg("Supabase is not configured. Check the public project URL and publishable key.");setAuthReady(true);return()=>{alive=false}}supabase.auth.getSession().then(({data,error})=>{if(error)throw error;if(alive){setSession(data.session);setAuthReady(true)}}).catch(e=>{if(alive){setAuthMsg("Session check failed: "+errorText(e));setAuthReady(true)}});const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>{if(alive)setSession(s)});return()=>{alive=false;subscription.unsubscribe()}},[]);
  useEffect(()=>{const pop=()=>setPage(pageFromUrl());addEventListener("popstate",pop);return()=>removeEventListener("popstate",pop)},[]);
  function go(p){setPage(p);const url=p==="Overview"?location.pathname:"?page="+encodeURIComponent(p);history.pushState({}, "",url);setNotice("");}
@@ -35,7 +36,9 @@ export default function App(){
    supabase.from("analytics_snapshots").select("*").eq("user_id",uid).order("captured_at",{ascending:false}).limit(100)
   ]);
   const err=[c,a,j,p,an].find(x=>x.error)?.error;if(err){setError(err.message);return}
-  setChannels(c.data||[]);setAssets(a.data||[]);setJobs(j.data||[]);setPublishes(p.data||[]);setAnalytics(an.data||[]);\n  const {data:pls,error:plErr}=await supabase.from("saved_playlist_links").select("*").eq("user_id",uid).order("created_at",{ascending:false});\n  if(plErr)throw plErr;setPlaylistLinks(pls||[]);
+  setChannels(c.data||[]);setAssets(a.data||[]);setJobs(j.data||[]);setPublishes(p.data||[]);setAnalytics(an.data||[]);
+  const {data:pls,error:plErr}=await supabase.from("saved_playlist_links").select("*").eq("user_id",uid).order("created_at",{ascending:false});
+  if(plErr)throw plErr;setPlaylistLinks(pls||[]);
   setCounts({assets:a.data?.length||0,scheduled:p.data?.filter(x=>["queued","scheduled"].includes(x.status)).length||0,published:p.data?.filter(x=>x.status==="published").length||0,views:(an.data||[]).reduce((n,x)=>n+Number(x.views||0),0)});
   const {data:settings,error:settingsError}=await supabase.from("automation_settings").select("*").eq("user_id",uid).maybeSingle();
   if(settingsError)throw settingsError;
