@@ -60,10 +60,12 @@ export default async function handler(req, res) {
     script.segments = script.segments.map((s, i) => ({ ...s, order: Number(s.order) || i + 1, voice_required: s.segment_type === "narration" || (s.segment_type === "dialogue" && s.speaker_id !== "narrator") }));
     const updateRes = await fetch(supabaseUrl + "/rest/v1/video_jobs?id=eq." + encodeURIComponent(job_id) + "&user_id=eq." + encodeURIComponent(user.id), {
       method: "PATCH",
-      headers: { apikey: supabaseKey, Authorization: "Bearer " + token, "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({ output: { ...(job.output || {}), script, generated_by: "gemini-3.5-flash-lite", voice_system: "speaker-separated-v1" }, status: "completed", finished_at: new Date().toISOString(), error_message: null })
+      headers: { apikey: supabaseKey, Authorization: "Bearer " + token, "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify({ output: { ...(job.output || {}), script, generated_by: "gemini-3.5-flash-lite", voice_system: "speaker-separated-v1" }, status: "succeeded", finished_at: new Date().toISOString(), error_message: null })
     });
-    if (!updateRes.ok) throw new Error("Script was generated but could not be saved to the queue.");
+    if (!updateRes.ok) { const saveError = await updateRes.text(); throw new Error("Script generated, but queue save failed: " + saveError.slice(0, 700)); }
+    const savedRows = await updateRes.json();
+    if (!Array.isArray(savedRows) || savedRows.length !== 1) throw new Error("Script generated, but no matching queue row was updated. Check task ownership and database permissions.");
     return res.status(200).json({ ok: true, script });
   } catch (error) {
     return res.status(500).json({ error: error?.message || "Unexpected script generation error." });
