@@ -44,7 +44,7 @@ export default async function handler(req, res) {
       "User brief: " + brief,
       "Language: Bengali."
     ].join("\n");
-    const aiRes = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(geminiKey), {
+    const aiRes = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(geminiKey), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.8 } })
@@ -61,7 +61,7 @@ export default async function handler(req, res) {
     const updateRes = await fetch(supabaseUrl + "/rest/v1/video_jobs?id=eq." + encodeURIComponent(job_id) + "&user_id=eq." + encodeURIComponent(user.id), {
       method: "PATCH",
       headers: { apikey: supabaseKey, Authorization: "Bearer " + token, "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({ output: { ...(job.output || {}), script, generated_by: "gemini-2.5-flash", voice_system: "speaker-separated-v1" }, status: "completed", finished_at: new Date().toISOString(), error_message: null })
+      body: JSON.stringify({ output: { ...(job.output || {}), script, generated_by: "gemini-3.5-flash-lite", voice_system: "speaker-separated-v1" }, status: "completed", finished_at: new Date().toISOString(), error_message: null })
     });
     if (!updateRes.ok) throw new Error("Script was generated but could not be saved to the queue.");
     return res.status(200).json({ ok: true, script });
