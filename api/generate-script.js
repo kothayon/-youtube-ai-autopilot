@@ -22,8 +22,8 @@ export default async function handler(req, res) {
     const topic = input.title || input.topic || "Untitled Bengali story";
     const brief = input.brief || "";
     const prompt = [
-      "You are a Bengali fiction writer and a Shorts screenplay director.",
-      "Create a completely ORIGINAL Bengali story for a YouTube Short. Never copy or closely paraphrase any existing story, website, book, or supplied copyrighted passage.",
+      "You are a Bengali long-form fiction writer and screenplay director.",
+      "Create a completely ORIGINAL Bengali story. Never copy or closely paraphrase any existing story, website, book, or supplied copyrighted passage.",
       "Preferred blended genres: Attitude, মনুষ্যত্ব, Romantic, Love, Family Connection. Use the user's topic and brief as direction.",
       "Write natural spoken Bengali, emotional but believable dialogue, clear character identities, strong opening hook, and a satisfying twist or cliffhanger.",
       "CRITICAL VOICE RULES:",
@@ -39,7 +39,7 @@ export default async function handler(req, res) {
       "characters is an array of {character_id,name,role,voice_profile,voice_id:null}.",
       "segments is an array of {order,segment_type,speaker_id,text,emotion,delivery,scene_number,visual_prompt}.",
       "scene_plan is an array of {scene,visual,narration,characters_present}.",
-      "Target 45-60 seconds. script should be the complete readable narration/dialogue transcript in order.",
+      ...(job.media_kind === "long" ? ["FORMAT: YouTube long-form story video, target duration 80-90 minutes (1 hour 20-30 minutes).", "Write a full-length Bengali story, not a summary, synopsis, outline, or short story. Aim for approximately 9,000-11,000 spoken Bengali words, with 10-14 substantial chapters/scenes, continuous plot progression, detailed emotional development, meaningful dialogue, and a proper ending.", "Return the COMPLETE story in script, not just a sample. Include chapter-wise scene_plan. Keep narrator and character dialogue separated in ordered segments throughout.", "If the full output cannot fit, return valid JSON with complete chapters so far and set continuation_required:true; never pretend a partial script is complete."] : ["FORMAT: YouTube Shorts, target duration 45-60 seconds.", "Write a complete short story with ordered narration/dialogue segments."]),
       "Topic: " + topic,
       "User brief: " + brief,
       "Language: Bengali."
@@ -47,7 +47,7 @@ export default async function handler(req, res) {
     const aiRes = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(geminiKey), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.8 } })
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.8, maxOutputTokens: job.media_kind === "long" ? 32768 : 8192 } })
     });
     const aiData = await aiRes.json();
     if (!aiRes.ok) throw new Error(aiData?.error?.message || "Gemini generation failed (HTTP " + aiRes.status + ").");
@@ -61,7 +61,7 @@ export default async function handler(req, res) {
     const updateRes = await fetch(supabaseUrl + "/rest/v1/video_jobs?id=eq." + encodeURIComponent(job_id) + "&user_id=eq." + encodeURIComponent(user.id), {
       method: "PATCH",
       headers: { apikey: supabaseKey, Authorization: "Bearer " + token, "Content-Type": "application/json", Prefer: "return=representation" },
-      body: JSON.stringify({ output: { ...(job.output || {}), script, generated_by: "gemini-3.5-flash-lite", voice_system: "speaker-separated-v1" }, status: "succeeded", finished_at: new Date().toISOString(), error_message: null })
+      body: JSON.stringify({ output: { ...(job.output || {}), script, generated_by: "gemini-3.5-flash-lite", target_duration: job.media_kind === "long" ? "80-90 minutes" : "45-60 seconds", voice_system: "speaker-separated-v1" }, status: "succeeded", finished_at: new Date().toISOString(), error_message: null })
     });
     if (!updateRes.ok) { const saveError = await updateRes.text(); throw new Error("Script generated, but queue save failed: " + saveError.slice(0, 700)); }
     const savedRows = await updateRes.json();
